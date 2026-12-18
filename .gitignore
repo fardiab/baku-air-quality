@@ -1,0 +1,33 @@
+# Local environments and secrets
+.venv/
+env/
+venv/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python and Jupyter
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Local datasets and generated predictions
+/data/raw/
+/data/processed/
+
+# Trained models (keep CSV metrics)
+/models/**/*.pkl
+/models/**/*.joblib
+/models/**/*.ubj
+
+# Editor, macOS and runtime files
+.vscode/
+.idea/
+.DS_Store
+*.log
