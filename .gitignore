@@ -23,6 +23,7 @@ htmlcov/
 
 # Trained models (keep CSV metrics)
 /models/**/*.pkl
+/models/**/*.pkl.tmp
 /models/**/*.joblib
 /models/**/*.ubj
 

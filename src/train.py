@@ -1,4 +1,4 @@
-"""Train 24-hour PM2.5 models and compare them on the validation period."""
+"""Build the original candidates and the weather-aware 24-hour model."""
 
 import joblib
 import pandas as pd
@@ -62,3 +62,8 @@ if __name__ == "__main__":
     joblib.dump(models, MODELS / "candidates.pkl", compress=3)
     scores.to_csv(MODELS / "validation_scores.csv", index_label="model")
     predictions.join(valid[TARGET]).to_csv(PROCESSED / "validation_predictions.csv")
+
+    # The original XGBoost remains the fallback for hours without GFS inputs.
+    from src.retrain import compare
+
+    compare()

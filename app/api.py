@@ -9,12 +9,12 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from src import agent
-from src.predict import Predictor
+from src.predict import current_predictor, freshness
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.predictor = Predictor()
+    current_predictor()
     yield
 
 
@@ -27,6 +27,7 @@ app = FastAPI(
 
 class ArchiveRecord(BaseModel):
     source: Literal["archive"] = "archive"
+    warning: str = ""
     station_id: int = 353013
     unit: str = "µg/m³"
 
@@ -37,6 +38,7 @@ class Observation(ArchiveRecord):
 
 
 class Forecast(ArchiveRecord):
+    model: str
     forecast_time: datetime
     target_time: datetime
     observed_pm25: float
@@ -71,28 +73,31 @@ def resolve_time(predictor, at, *, station=False):
 
 @app.get("/health")
 def health(request: Request):
-    p = request.app.state.predictor
-    return {"status": "ok", "source": "archive", "model": "XGBoost",
+    p = current_predictor()
+    return {"status": "ok", "source": "archive", "model": p.predict(p.inputs.index[-1])["model"],
+            "warning": freshness(p.inputs.index[-1]),
             "last_observation": p.observations.index[-1].isoformat(),
             "last_forecast_time": p.inputs.index[-1].isoformat()}
 
 
 @app.get("/latest")
 def latest(request: Request) -> Observation:
-    series = request.app.state.predictor.observations
-    return Observation(observed_at=series.index[-1], observed_pm25=series.iloc[-1])
+    series = current_predictor().observations
+    return Observation(warning=freshness(series.index[-1]), observed_at=series.index[-1], observed_pm25=series.iloc[-1])
 
 
 @app.get("/predict")
 def predict(request: Request, at: ForecastTime = None) -> Forecast:
-    p = request.app.state.predictor
-    return Forecast(**p.predict(resolve_time(p, at)))
+    p = current_predictor()
+    time = resolve_time(p, at)
+    return Forecast(warning=freshness(time), **p.predict(time))
 
 
 @app.get("/explain")
 def explain(request: Request, at: ForecastTime = None) -> Explanation:
-    p = request.app.state.predictor
-    return Explanation(**p.predict(resolve_time(p, at), explain=True))
+    p = current_predictor()
+    time = resolve_time(p, at)
+    return Explanation(warning=freshness(time), **p.predict(time, explain=True))
 
 
 class ChatRequest(BaseModel):
@@ -109,17 +114,12 @@ class ChatResponse(ArchiveRecord):
 
 @app.post("/chat")
 def chat(request: Request, question: ChatRequest) -> ChatResponse:
-    p = request.app.state.predictor
+    p = current_predictor()
     mode, tool = agent.route(question.message)
     if not tool:
         return ChatResponse(mode=mode, tool=None, data={}, answer=(
             "Bakı üzrə son PM2.5 ölçməsini, 7 günlük statistikanı, "
             "24 saatlıq arxiv proqnozunu və ya SHAP izahını soruşa bilərsən."))
     time = resolve_time(p, question.at, station=tool in {"latest", "history"})
-    if tool == "latest":
-        data = agent.observation(p.observations, time)
-    elif tool == "history":
-        data = agent.history(p.observations, time)
-    else:
-        data = p.predict(time, explain=tool == "explain")
-    return ChatResponse(mode=mode, tool=tool, answer=agent.answer(tool, data), data=data)
+    data = agent.run_tool(p, tool, time)
+    return ChatResponse(mode=mode, tool=tool, warning=freshness(time), answer=agent.answer(tool, data), data=data)

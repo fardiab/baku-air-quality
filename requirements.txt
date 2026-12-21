@@ -6,6 +6,7 @@ xgboost
 matplotlib
 seaborn
 streamlit
+altair
 joblib
 jupyter
 pytest

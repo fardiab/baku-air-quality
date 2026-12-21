@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 from dotenv import dotenv_values
+from src.predict import freshness
 
 
 TOOLS = {
@@ -71,7 +72,23 @@ def history(series, at):
             "max_time": window.idxmax()}
 
 
+def run_tool(predictor, tool, time):
+    if tool == "latest":
+        return observation(predictor.observations, time)
+    if tool == "history":
+        return history(predictor.observations, time)
+    if tool in {"predict", "explain"}:
+        return predictor.predict(time, explain=tool == "explain")
+    raise ValueError("Unknown tool")
+
+
 def answer(tool, data):
+    time = data.get("forecast_time", data.get("observed_at", data.get("end")))
+    warning = freshness(time)
+    return " ".join(filter(None, (warning, _answer(tool, data))))
+
+
+def _answer(tool, data):
     if tool == "latest":
         return (f"Arxivdə {data['observed_at']:%d.%m.%Y %H:%M} üçün "
                 f"PM2.5 ölçməsi {data['observed_pm25']:.2f} µg/m³ olub.")
@@ -82,7 +99,7 @@ def answer(tool, data):
                 f"{data['max_time']:%d.%m.%Y %H:%M} vaxtı "
                 f"{data['max_pm25']:.2f} µg/m³ olub.")
     text = (f"Arxivdə {data['forecast_time']:%d.%m.%Y %H:%M} məlumatları ilə "
-            f"{data['target_time']:%d.%m.%Y %H:%M} üçün XGBoost prediction "
+            f"{data['target_time']:%d.%m.%Y %H:%M} üçün {data['model']} prediction "
             f"{data['predicted_pm25']:.2f} µg/m³ təşkil edir.")
     if tool == "explain":
         top = sorted(data["contributions"].items(), key=lambda pair: abs(pair[1]), reverse=True)
