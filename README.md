@@ -222,3 +222,7 @@ Lokal Ollama üçün `127.0.0.1:11434` ünvanında server işləməlidir.
 `ollama list` nəticəsindən Tool Calling dəstəkləyən modelin dəqiq adını
 layihənin `.env` faylında `OLLAMA_MODEL` dəyişəninə yazın və FastAPI-ni
 yenidən başladın. Hər sorğu müstəqildir.
+
+## License
+
+Layihənin kodu və sənədləri [MIT License](LICENSE) ilə yayımlanır. Xarici mənbələrdən alınan məlumatlara müvafiq təminatçıların istifadə şərtləri tətbiq olunur.
